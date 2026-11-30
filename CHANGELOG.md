@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.1.1
 
 - Requires `commanded` 1.4.12 or later within 1.x. Commanded 1.4.12 leaves a
   dispatching event handler out of the strong consistency wait by name as
