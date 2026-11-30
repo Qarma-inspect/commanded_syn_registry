@@ -20,7 +20,7 @@
   [ostinelli/syn#93](https://github.com/ostinelli/syn/pull/93). Until it is
   released, this branch takes syn from
   [Qarma-inspect/syn](https://github.com/Qarma-inspect/syn) at commit
-  260ea0b.
+  937f546, which is syn 3.5.0 with that change on top.
 
 ## v0.1.1
 
