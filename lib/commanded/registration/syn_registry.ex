@@ -98,7 +98,7 @@ defmodule Commanded.Registration.SynRegistry do
   scope to the event handler installed before it, or to syn's own rule when
   there was none. Its module documentation covers what an event handler
   installed later has to do. The README section "Known limitations" covers
-  the behaviour that is known to differ from Commanded's local registry.
+  a defect of syn 3.4.2 that affects the adapter.
   """
 
   @behaviour Commanded.Registration.Adapter
