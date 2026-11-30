@@ -94,8 +94,8 @@ defmodule Commanded.Registration.SynRegistry do
   given twice, raises `ArgumentError` naming the application and the key when
   the Commanded application starts.
 
-  The README section "Known limitations" covers the behaviour that is known
-  to differ from Commanded's local registry.
+  The README section "Known limitations" covers a defect of syn 3.4.2 that
+  affects the adapter.
   """
 
   @behaviour Commanded.Registration.Adapter

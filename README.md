@@ -33,7 +33,7 @@ end
 ```
 
 The package needs Elixir 1.15 or later on OTP 26 or later, `commanded`
-1.4.11 or later within 1.x, and a `syn` with `:syn.set_event_handler/2`, which
+1.4.12 or later within 1.x, and a `syn` with `:syn.set_event_handler/2`, which
 released syn lacks. This branch takes syn from the
 [Qarma-inspect/syn](https://github.com/Qarma-inspect/syn) fork at commit
 260ea0b until syn ships the function proposed in
@@ -162,10 +162,6 @@ Process manager instances run under their router on the node that hosts it
 and are not registered. An event handler started with `concurrency: n` is
 `n` handler processes with `n` names, and each of them is a singleton of its
 own.
-
-The pid Commanded gets back from `start_link/5`, and keeps as the handler's
-pid, is the host's. This matters in one place; see
-[Known limitations](#known-limitations).
 
 ### Failover
 
@@ -366,29 +362,6 @@ departures and each conflict at `:notice`.
 
 ## Known limitations
 
-### Strong consistency and a handler that dispatches to its own application
-
-With Commanded 1.4.11 and earlier, an event handler with
-`consistency: :strong` that dispatches a command with `consistency: :strong`
-to its own application from `handle/2` gets `{:error, :consistency_timeout}`
-after the dispatch consistency timeout (5 seconds by default).
-
-Commanded registers the pid returned by the registry adapter's
-`start_link/5` as the handler's subscription. With this adapter that pid is
-the handler's host. After a `:strong` dispatch,
-`Commanded.Middleware.ConsistencyGuarantee` waits until every `:strong`
-subscription has acknowledged the new events, excluding the dispatching
-process by pid. The handler dispatches as itself, its pid never matches the
-host's, so it waits for its own acknowledgement, which cannot arrive
-before `handle/2` returns.
-
-[commanded/commanded#668](https://github.com/commanded/commanded/pull/668)
-fixes this by also excluding the dispatching handler by name. Until it is
-released, dispatch with `consistency: :eventual` from such a handler. The
-adapter changes nothing else about strong consistency: Commanded uses the
-registered pid for this exclusion only and tracks acknowledgements by
-handler name.
-
 ### syn 3.4.2 can stall on a repeated registry snapshot
 
 In syn 3.4.2, a scope process that receives a second registry snapshot from
@@ -502,11 +475,6 @@ registration and unregistration in the scope goes through it, so anything
 that keeps it busy, such as the snapshot reconciliation in
 [Known limitations](#known-limitations), delays all of them. Lookups read
 the tables directly and are not affected.
-
-Until commanded#668 is released, a strongly consistent handler that
-dispatches a strongly consistent command to its own application times out;
-see [Known limitations](#known-limitations). Commanded's `:global` adapter
-returns the handler's own pid and does not have this problem.
 
 ### What the PostgreSQL event store does about duplicates
 

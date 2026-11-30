@@ -22,6 +22,16 @@
   [Qarma-inspect/syn](https://github.com/Qarma-inspect/syn) at commit
   260ea0b.
 
+## v0.1.1
+
+- Requires `commanded` 1.4.12 or later within 1.x. Commanded 1.4.12 leaves a
+  dispatching event handler out of the strong consistency wait by name as
+  well as by pid. With this adapter, a handler with `consistency: :strong`
+  that dispatches a command with `consistency: :strong` to its own
+  application from the handler process, in `handle/2` for example, no
+  longer waits for its own acknowledgement, which made the dispatch fail
+  with `{:error, :consistency_timeout}`.
+
 ## v0.1.0
 
 Initial release.

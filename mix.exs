@@ -1,7 +1,7 @@
 defmodule Commanded.Registration.SynRegistry.MixProject do
   use Mix.Project
 
-  @version "0.1.0"
+  @version "0.1.1"
   @source_url "https://github.com/Qarma-inspect/commanded_syn_registry"
 
   def project do
@@ -53,7 +53,7 @@ defmodule Commanded.Registration.SynRegistry.MixProject do
   # Run "mix help deps" to learn about dependencies.
   defp deps do
     [
-      {:commanded, ">= 1.4.11 and < 2.0.0"},
+      {:commanded, ">= 1.4.12 and < 2.0.0"},
       {:syn, git: "https://github.com/Qarma-inspect/syn.git", ref: "260ea0bcf249cbf7973a01460c7f2f264dcc18e7"},
       {:credo, "~> 1.7", only: [:dev, :test], runtime: false},
       {:dialyxir, "~> 1.4", only: [:dev, :test], runtime: false},
