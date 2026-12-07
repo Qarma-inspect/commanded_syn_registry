@@ -2,9 +2,15 @@
 
 ## Unreleased
 
-- The adapter installs `Commanded.Registration.SynRegistry.ConflictResolution`
-  as the syn event handler of each Commanded application's scope, with
-  `:syn.set_event_handler/2`, and sets no other handler in syn.
+- The adapter adds the node to each Commanded application's scope with
+  `Commanded.Registration.SynRegistry.ConflictResolution` as the scope's syn
+  event handler, and sets no other handler in syn.
+- Breaking: a Commanded application fails to start with
+  `{:scope_options_mismatch, scope, running_options}` when the node is
+  already in its scope with another handler or with none, for example
+  because syn's `scopes` key lists the scope by name. List the scope as
+  `{scope, %{event_handler: Commanded.Registration.SynRegistry.ConflictResolution}}`,
+  or leave it out.
 - Breaking: `ConflictResolution.adapter_scope?/1` is removed. syn no longer
   sends the adapter's scopes to a syn event handler of your own, so delete
   the branch that passed them back to the adapter. Remove
@@ -16,11 +22,12 @@
   processes. `resolve_registry_conflict/4` and
   `on_process_unregistered/5` apply the adapter's rule to whatever scope
   they are called with.
-- Requires a syn with `:syn.set_event_handler/2`, proposed in
-  [ostinelli/syn#93](https://github.com/ostinelli/syn/pull/93). Until it is
-  released, this branch takes syn from
-  [Qarma-inspect/syn](https://github.com/Qarma-inspect/syn) at commit
-  937f546, which is syn 3.5.0 with that change on top.
+- Requires a syn that takes an event handler per scope in
+  `:syn.add_node_to_scopes/1`, merged into syn master as
+  [ostinelli/syn#98](https://github.com/ostinelli/syn/pull/98) and not yet
+  released. Until it is, this branch takes syn from
+  [ostinelli/syn](https://github.com/ostinelli/syn) master at commit
+  d772550.
 
 ## v0.1.1
 

@@ -54,7 +54,7 @@ defmodule Commanded.Registration.SynRegistry.MixProject do
   defp deps do
     [
       {:commanded, ">= 1.4.12 and < 2.0.0"},
-      {:syn, git: "https://github.com/Qarma-inspect/syn.git", ref: "937f546e312a9b0802b93fae0fe0bcf074f62d22"},
+      {:syn, git: "https://github.com/ostinelli/syn.git", ref: "d7725508ae7076bdb3cad9f56248d9722796bcc1"},
       {:credo, "~> 1.7", only: [:dev, :test], runtime: false},
       {:dialyxir, "~> 1.4", only: [:dev, :test], runtime: false},
       {:ex_doc, "~> 0.40", only: :dev, runtime: false}

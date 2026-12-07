@@ -125,8 +125,7 @@ defmodule Commanded.Registration.SynRegistry.SingletonHostTest do
   @name_conflict {:shutdown, :name_conflict}
 
   setup do
-    :ok = ConflictResolution.install_for_scope(@scope)
-    :ok = :syn.add_node_to_scopes([@scope])
+    :ok = ConflictResolution.add_node_to_scope(@scope)
 
     adapter_meta = %{application: :adapter_application, scope: @scope, failover_delay_range: {0, 0}}
 

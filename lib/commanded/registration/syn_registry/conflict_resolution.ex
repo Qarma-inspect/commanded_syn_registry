@@ -3,14 +3,15 @@ defmodule Commanded.Registration.SynRegistry.ConflictResolution do
   The syn event handler of every scope the adapter creates, and the rule it
   applies when two nodes hold the same name in such a scope.
 
-  `Commanded.Registration.SynRegistry` installs this module with
-  `:syn.set_event_handler/2` as the event handler of each Commanded
-  application's scope, before the node joins the scope, and sets no other
-  handler in syn. syn calls this module for everything that happens in that
-  scope and for nothing else. Do not list the application's scope under
-  syn's `scope_event_handlers` configuration key: the adapter writes over
-  that entry when the Commanded application starts, and syn puts it back
-  if the syn application restarts.
+  `Commanded.Registration.SynRegistry` adds the node to each Commanded
+  application's scope with this module as the scope's `:event_handler`, and
+  sets no other handler in syn. syn calls this module for everything that
+  happens in that scope and for nothing else. syn keeps the event handler a
+  scope started with for as long as the scope runs, so the adapter cannot
+  add the node to a scope that already runs without this module: list the
+  application's scope under syn's `scopes` configuration key only as
+  `{scope, %{event_handler: Commanded.Registration.SynRegistry.ConflictResolution}}`,
+  or not at all.
 
   ## Conflicts
 
@@ -61,16 +62,15 @@ defmodule Commanded.Registration.SynRegistry.ConflictResolution do
   @type registration_metadata :: %{started_at: integer(), kind: registration_kind()}
 
   # Called by `Commanded.Registration.SynRegistry.child_spec/2` for every
-  # Commanded application, before the node joins the scope. Joining starts the
-  # exchange of registrations with the other nodes, and a scope without a handler
-  # of its own hands the callbacks of that exchange to a node-wide handler of the
-  # host. A conflict needs a registration of this node's own, which the adapter
-  # makes only after `child_spec/2` has returned, so the order is about those
-  # callbacks, not about the rule. Calling it again for the same scope changes
-  # nothing.
+  # Commanded application. syn starts the scope with this module as its event
+  # handler, so the first exchange of registrations with the other nodes
+  # already reaches it. Calling it again for the same scope changes nothing.
+  # syn raises `{:scope_options_mismatch, scope, options}` when the node is
+  # already in the scope with other options, a scope added by name alone
+  # included.
   @doc false
-  @spec install_for_scope(scope :: atom()) :: :ok
-  def install_for_scope(scope), do: :syn.set_event_handler(scope, __MODULE__)
+  @spec add_node_to_scope(scope :: atom()) :: :ok
+  def add_node_to_scope(scope), do: :syn.add_node_to_scopes([{scope, %{event_handler: __MODULE__}}])
 
   # Called by the adapter for every name it registers, with the time the
   # process is started.

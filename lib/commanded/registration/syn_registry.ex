@@ -19,10 +19,10 @@ defmodule Commanded.Registration.SynRegistry do
   router stops with `{:shutdown, :name_conflict}`, and the process hosting
   it starts it again as a proxy for the process that won.
 
-  The adapter installs `Commanded.Registration.SynRegistry.ConflictResolution`
-  as the event handler of the application's scope, with
-  `:syn.set_event_handler/2`, and sets no other handler in syn: a scope the
-  adapter did not create keeps whatever handler it has.
+  The adapter adds the node to the application's scope with
+  `Commanded.Registration.SynRegistry.ConflictResolution` as the scope's
+  `:event_handler`, and sets no other handler in syn: a scope the adapter
+  did not create keeps whatever handler it has.
 
   ## One host process per singleton
 
@@ -93,9 +93,6 @@ defmodule Commanded.Registration.SynRegistry do
   `:failover_delay_range` is the only option. Any other key, or the same key
   given twice, raises `ArgumentError` naming the application and the key when
   the Commanded application starts.
-
-  The README section "Known limitations" covers a defect of syn 3.4.2 that
-  affects the adapter.
   """
 
   @behaviour Commanded.Registration.Adapter
@@ -125,10 +122,9 @@ defmodule Commanded.Registration.SynRegistry do
   Adds the application's scope to this node and returns the adapter metadata.
 
   The scope is `application`, the name Commanded started the application
-  under: its module, or the `name:` option it was started with. Before
-  adding the scope, the adapter installs
-  `Commanded.Registration.SynRegistry.ConflictResolution` as the event
-  handler of that scope, so the first exchange of registrations with the
+  under: its module, or the `name:` option it was started with. The adapter
+  adds the scope with `Commanded.Registration.SynRegistry.ConflictResolution`
+  as its event handler, so the first exchange of registrations with the
   other nodes already reaches it. It sets no other handler in syn. The
   adapter starts no process of its own and does not wait at boot: the node
   registers names as soon as the scope is added, and syn reconciles them
@@ -136,7 +132,10 @@ defmodule Commanded.Registration.SynRegistry do
 
   Raises `ArgumentError` for an option other than `:failover_delay_range`,
   for an option given twice, and for a `:failover_delay_range` that is not a
-  valid range.
+  valid range. Raises `ErlangError` with
+  `{:scope_options_mismatch, application, options}` when the node is
+  already in the scope with other options than that event handler, a scope
+  added by name alone included.
   """
   @impl Commanded.Registration.Adapter
   def child_spec(application, config) do
@@ -146,8 +145,7 @@ defmodule Commanded.Registration.SynRegistry do
       |> Keyword.fetch!(:failover_delay_range)
       |> SingletonProxy.validate_failover_delay_range!()
 
-    :ok = ConflictResolution.install_for_scope(application)
-    :ok = :syn.add_node_to_scopes([application])
+    :ok = ConflictResolution.add_node_to_scope(application)
 
     {:ok, [], %{application: application, scope: application, failover_delay_range: failover_delay_range}}
   end

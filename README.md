@@ -33,11 +33,13 @@ end
 ```
 
 The package needs Elixir 1.15 or later on OTP 26 or later, `commanded`
-1.4.12 or later within 1.x, and a `syn` with `:syn.set_event_handler/2`, which
-released syn lacks. Until syn ships the function proposed in
-[ostinelli/syn#93](https://github.com/ostinelli/syn/pull/93), this branch
-takes syn from the [Qarma-inspect/syn](https://github.com/Qarma-inspect/syn)
-fork at commit 937f546, which is syn 3.5.0 with that change on top.
+1.4.12 or later within 1.x, and a `syn` that takes an event handler per scope
+in `:syn.add_node_to_scopes/1`, which no syn release has yet. Until one does,
+this branch takes syn from [ostinelli/syn](https://github.com/ostinelli/syn)
+master at commit d772550, which carries that change and the fix for the slow
+reconciliation of a repeated registry snapshot
+([ostinelli/syn#90](https://github.com/ostinelli/syn/pull/90)) that syn
+released in 3.5.0. The branch does not run on syn 3.4.2.
 
 ## Configuration
 
@@ -83,12 +85,19 @@ you start the application with a `name:` option. It adds the node to that
 scope when the application starts. Two Commanded applications on one node
 get two scopes and never see each other's names.
 
-The adapter installs `Commanded.Registration.SynRegistry.ConflictResolution`
-as the syn event handler of that scope, with `:syn.set_event_handler/2`, and
-sets no other handler in syn: a scope of your own keeps whatever handler it
-has. Do not list the application's scope under syn's `scope_event_handlers`
-key: the adapter writes over that entry when the Commanded application
-starts, and syn puts it back if the syn application restarts.
+The adapter adds the node to that scope with
+`Commanded.Registration.SynRegistry.ConflictResolution` as the scope's syn
+event handler, and sets no other handler in syn: a scope of your own keeps
+whatever handler it has. syn keeps the handler a scope started with for as
+long as the scope runs.
+
+If the node is already in the application's scope with another handler or
+with none, the Commanded application fails to start with
+`{:scope_options_mismatch, scope, running_options}`. That happens when syn's
+`scopes` key lists the scope by name, and when your code calls
+`:syn.add_node_to_scopes/1` for it first. List the scope only as
+`{MyApp.CommandedApp, %{event_handler: Commanded.Registration.SynRegistry.ConflictResolution}}`,
+or leave it out and let the adapter add it.
 
 ## How it works
 
@@ -360,29 +369,6 @@ registry churn, and a message a Commanded process has no clause for, is
 logged at `:debug`. syn itself logs scope discovery, node arrivals and
 departures and each conflict at `:notice`.
 
-## Known limitations
-
-### syn 3.4.2 can stall on a repeated registry snapshot
-
-In syn 3.4.2, a scope process that receives a second registry snapshot from
-a node it already knows reconciles it in time that grows with the square of
-that node's number of names. Until the reconciliation ends, lookups keep
-working, but a registration or unregistration in the scope waits up to
-syn's 5 s call timeout and then fails. A singleton that starts or restarts
-in that time fails to start, and its parent restarts it about every 5
-seconds, each attempt leaving a crash report (which Elixir's Logger shows
-only with `handle_sasl_reports: true`); a `:temporary` parent drops it. A
-dispatch that has to start an aggregate fails instead of waiting. The
-trigger is rare, most often a node that connects while a scope process is
-starting or restarting, but at around 100,000 names in a scope the stall
-lasts minutes.
-[ostinelli/syn#90](https://github.com/ostinelli/syn/pull/90) fixes it, and
-the syn fork this branch pins already carries the fix. Until syn releases it,
-keep scopes small on syn 3.4.2: by default an aggregate process keeps its
-name for as long as it runs, and an aggregate lifespan
-(`Commanded.Aggregates.AggregateLifespan`) that stops idle aggregates
-releases their names.
-
 ## Running the tests
 
 ```sh
@@ -472,9 +458,8 @@ until then.
 
 One scope process per node serves all names of that scope. Every
 registration and unregistration in the scope goes through it, so anything
-that keeps it busy, such as the snapshot reconciliation in
-[Known limitations](#known-limitations), delays all of them. Lookups read
-the tables directly and are not affected.
+that keeps it busy delays all of them. Lookups read the tables directly and
+are not affected.
 
 ### What the PostgreSQL event store does about duplicates
 
