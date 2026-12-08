@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.2.0
 
 - The adapter adds the node to each Commanded application's scope with
   `Commanded.Registration.SynRegistry.ConflictResolution` as the scope's syn

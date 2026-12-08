@@ -27,7 +27,7 @@ it, so only the nodes that run the application take part in its registry.
 ```elixir
 def deps do
   [
-    {:commanded_syn_registry, "~> 0.1"}
+    {:commanded_syn_registry, "~> 0.2"}
   ]
 end
 ```
