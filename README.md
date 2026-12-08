@@ -27,13 +27,21 @@ it, so only the nodes that run the application take part in its registry.
 ```elixir
 def deps do
   [
-    {:commanded_syn_registry, "~> 0.1"}
+    {:commanded_syn_registry, "~> 0.2"}
   ]
 end
 ```
 
 The package needs Elixir 1.15 or later on OTP 26 or later, `commanded`
-1.4.12 or later within 1.x, and `syn` 3.4.2 or later within 3.x.
+1.4.12 or later within 1.x, and `syn` 3.6 or later within 3.x. syn 3.6
+takes an event handler per scope in `:syn.add_node_to_scopes/1`. The
+package does not run on earlier syn releases.
+
+A node on syn 3.4 does not sync with a node on syn 3.5 or later, so a
+cluster on syn 3.4 that is upgraded node by node runs two registries until
+its last node on syn 3.4 stops. The changelog explains what this means for
+a Commanded cluster under
+[Upgrading a running cluster](CHANGELOG.md#upgrading-a-running-cluster).
 
 ## Configuration
 
@@ -78,6 +86,16 @@ application's name, which is its module (`MyApp.CommandedApp` above) unless
 you start the application with a `name:` option. It adds the node to that
 scope when the application starts. Two Commanded applications on one node
 get two scopes and never see each other's names.
+
+The adapter adds the node to that scope with
+`Commanded.Registration.SynRegistry.ConflictResolution` as the scope's syn
+event handler, and sets no other handler in syn: a scope of your own keeps
+whatever handler it has. syn keeps the handler a scope started with for as
+long as the scope runs.
+
+If something else added the application's scope to syn first, in syn's
+`scopes` key or with `:syn.add_node_to_scopes/1`, the application fails to
+start with `{:scope_options_mismatch, scope, running_options}`.
 
 ## How it works
 
@@ -349,84 +367,6 @@ registry churn, and a message a Commanded process has no clause for, is
 logged at `:debug`. syn itself logs scope discovery, node arrivals and
 departures and each conflict at `:notice`.
 
-## What the adapter changes for the whole node
-
-Starting a Commanded application with this adapter calls
-`:syn.set_event_handler/1` with
-`Commanded.Registration.SynRegistry.ConflictResolution`. syn keeps one event
-handler per node, in the application environment of the `:syn` application,
-so the module is installed for every syn scope on the node. It applies the
-rule described under [Network partitions](#network-partitions) only in the
-scopes the adapter created, one per Commanded application, and leaves every
-other scope as it was:
-
-- if a handler was configured before the first Commanded application
-  started, with `config :syn, event_handler: ...` or
-  `:syn.set_event_handler/1`, every callback from such a scope goes to that
-  handler when it exports the callback. This includes the process group
-  callbacks;
-- without one, syn's own rule decides a conflict: the registration made last
-  wins, equal registration times go to the greater pid, and the loser is
-  sent the exit signal `{:syn_resolve_kill, name, metadata}` by its own
-  node.
-
-One difference remains: an exception raised by the earlier handler is caught
-and logged by syn, and the log names `ConflictResolution` as the callback
-module.
-
-A host that installs its own handler after a Commanded application has
-started replaces the adapter's, in every scope. The adapter keeps working
-when that handler passes the callbacks of the adapter's scopes back to it.
-`ConflictResolution.adapter_scope?/1` tells those scopes apart:
-
-```elixir
-defmodule MyApp.SynEventHandler do
-  @behaviour :syn_event_handler
-
-  alias Commanded.Registration.SynRegistry.ConflictResolution
-
-  @impl :syn_event_handler
-  def resolve_registry_conflict(scope, name, entry, other_entry) do
-    if ConflictResolution.adapter_scope?(scope),
-      do: ConflictResolution.resolve_registry_conflict(scope, name, entry, other_entry),
-      else: resolve_host_conflict(scope, name, entry, other_entry)
-  end
-
-  @impl :syn_event_handler
-  def on_process_unregistered(scope, name, pid, metadata, reason) do
-    if ConflictResolution.adapter_scope?(scope),
-      do: ConflictResolution.on_process_unregistered(scope, name, pid, metadata, reason),
-      else: :ok
-  end
-end
-```
-
-The handler has to export both callbacks: syn kills the loser of a conflict
-itself when the installed handler does not export
-`resolve_registry_conflict/4`. The adapter needs no other callback.
-
-## Known limitations
-
-### syn 3.4.2 can stall on a repeated registry snapshot
-
-In syn 3.4.2, a scope process that receives a second registry snapshot from
-a node it already knows reconciles it in time that grows with the square of
-that node's number of names. Until the reconciliation ends, lookups keep
-working, but a registration or unregistration in the scope waits up to
-syn's 5 s call timeout and then fails. A singleton that starts or restarts
-in that time fails to start, and its parent restarts it about every 5
-seconds, each attempt leaving a crash report (which Elixir's Logger shows
-only with `handle_sasl_reports: true`); a `:temporary` parent drops it. A
-dispatch that has to start an aggregate fails instead of waiting. The
-trigger is rare, most often a node that connects while a scope process is
-starting or restarting, but at around 100,000 names in a scope the stall
-lasts minutes.
-[ostinelli/syn#90](https://github.com/ostinelli/syn/pull/90) fixes it. Until
-it is released, keep scopes small: by default an aggregate process keeps its
-name for as long as it runs, and an aggregate lifespan
-(`Commanded.Aggregates.AggregateLifespan`) that stops idle aggregates
-releases their names.
-
 ## Running the tests
 
 ```sh
@@ -516,14 +456,8 @@ until then.
 
 One scope process per node serves all names of that scope. Every
 registration and unregistration in the scope goes through it, so anything
-that keeps it busy, such as the snapshot reconciliation in
-[Known limitations](#known-limitations), delays all of them. Lookups read
-the tables directly and are not affected.
-
-The syn event handler is one per VM. The adapter installs its own and routes
-by scope, which limits the impact, but a host application with a handler of
-its own has to delegate the adapter's scopes as shown under
-[What the adapter changes for the whole node](#what-the-adapter-changes-for-the-whole-node).
+that keeps it busy delays all of them. Lookups read the tables directly and
+are not affected.
 
 ### What the PostgreSQL event store does about duplicates
 
